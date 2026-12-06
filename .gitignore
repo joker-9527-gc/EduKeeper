@@ -1,2 +1,4 @@
 
 keystore/
+*.apk
+artifact*/
