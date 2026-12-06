@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
         "  if (window.__keeper) { return 'already'; }\n" +
         "  window.__keeper = true;\n" +
         "  window.__keeperEnabled = true;\n" +
-        "  var st = { handledFor: null, phase: 'watch', tries: 0 };\n" +
+        "  var st = { handledFor: null, phase: 'watch', tries: 0, nextTry: 0 };\n" +
         "  function log(m){ try { KeeperBridge.log(m); } catch(e){} }\n" +
         "  function stat(m){ try { KeeperBridge.stat(m); } catch(e){} }\n" +
         "  function matchText(e, txt){\n" +
@@ -101,27 +101,26 @@ public class MainActivity extends Activity {
         "      var nextBtn = findByText('下一任务');\n" +
         "      info += ' done:' + (doneBtn ? 'Y' : 'N') + ' next:' + (nextBtn ? 'Y' : 'N') + ' phase:' + st.phase;\n" +
         "      stat(info);\n" +
-        "      if (st.phase === 'watch') {\n" +
-        "        if (nextBtn && findByText('学习进度')) {\n" +
-        "          realClick(nextBtn); st.handledFor = endedKey || 'card'; st.phase = 'verifyNext'; st.tries = 1; log('clicked_next_card');\n" +
-        "        } else if (endedKey && st.handledFor !== endedKey && doneBtn) {\n" +
-        "          realClick(doneBtn); st.handledFor = endedKey; st.phase = 'verifyDone'; st.tries = 1; log('clicked_done');\n" +
-        "        } else if (nextBtn && doneBtn && endedKey && st.handledFor !== endedKey) {\n" +
-        "          realClick(nextBtn); st.handledFor = endedKey; st.phase = 'verifyNext'; st.tries = 1; log('clicked_next');\n" +
-        "        }\n" +
-        "      } else if (st.phase === 'verifyDone') {\n" +
+        ""      if (st.phase === 'watch') {\n" +
+"        if (Date.now() < st.nextTry) { /* backing off */ }\n" +
+"        else if (nextBtn) {\n" +
+"          realClick(nextBtn); st.phase = 'verifyNext'; st.tries = 1; log('clicked_next_card');\n" +
+"        } else if (doneBtn) {\n" +
+"          realClick(doneBtn); st.phase = 'verifyDone'; st.tries = 1; log('clicked_done');\n" +
+"        }\n"
+      } else if (st.phase === 'verifyDone') {\n" +
         "        if (nextBtn) {\n" +
         "          realClick(nextBtn); log('clicked_next'); st.phase = 'verifyNext'; st.tries = 1;\n" +
         "        } else if (doneBtn && st.tries < 6) {\n" +
         "          realClick(doneBtn); st.tries++; log('retry_done ' + st.tries);\n" +
         "        } else {\n" +
-        "          log('giveup_done'); st.phase = 'watch';\n" +
+        "          log('giveup_done'); st.phase = 'watch'; st.nextTry = Date.now() + 30000;\n" +
         "        }\n" +
         "      } else if (st.phase === 'verifyNext') {\n" +
         "        if (nextBtn && st.tries < 8) {\n" +
         "          realClick(nextBtn); st.tries++; log('retry_next ' + st.tries);\n" +
         "        } else if (nextBtn) {\n" +
-        "          log('giveup_next'); st.phase = 'watch'; st.handledFor = null;\n" +
+        "          log('giveup_next'); st.phase = 'watch'; st.handledFor = null; st.nextTry = Date.now() + 30000;\n" +
         "        } else {\n" +
         "          log('advanced'); st.phase = 'watch'; st.handledFor = null; st.tries = 0;\n" +
         "        }\n" +
