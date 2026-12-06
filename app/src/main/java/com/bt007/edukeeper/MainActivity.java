@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
         "  if (window.__keeper) { return 'already'; }\n" +
         "  window.__keeper = true;\n" +
         "  window.__keeperEnabled = true;\n" +
-        "  var st = { handledFor: null, phase: 'watch', tries: 0, nextTry: 0 };\n" +
+        "  var st = { phase: 'watch', tries: 0, nextTry: 0, rescued: false };\n" +
         "  function log(m){ try { KeeperBridge.log(m); } catch(e){} }\n" +
         "  function stat(m){ try { KeeperBridge.stat(m); } catch(e){} }\n" +
         "  function matchText(e, txt){\n" +
@@ -86,43 +86,53 @@ public class MainActivity extends Activity {
         "    }\n" +
         "    return out;\n" +
         "  }\n" +
+        "  function rescue(reason){\n" +
+        "    var xb = findByText('学过了');\n" +
+        "    if (xb && !st.rescued) {\n" +
+        "      realClick(xb); st.rescued = true; st.phase = 'watch'; st.tries = 0; st.nextTry = Date.now() + 4000;\n" +
+        "      log('rescue_' + reason);\n" +
+        "    } else {\n" +
+        "      st.phase = 'stuck'; log('giveup_' + reason);\n" +
+        "    }\n" +
+        "  }\n" +
         "  setInterval(function(){\n" +
         "    if (!window.__keeperEnabled) return;\n" +
         "    try {\n" +
         "      var vs = allVideos(document, []);\n" +
         "      var info = 'video:' + vs.length;\n" +
-        "      var endedKey = null;\n" +
         "      for (var i = 0; i < vs.length; i++) {\n" +
         "        var v = vs[i];\n" +
         "        info += ' [' + Math.floor(v.currentTime) + '/' + Math.floor(v.duration) + (v.paused ? ' pause' : ' play') + ']';\n" +
-        "        if (v.duration > 0 && v.currentTime > 1 && (v.ended || (v.currentTime >= v.duration - 0.5 && v.paused))) endedKey = v.currentSrc || v.src || ('idx' + i);\n" +
         "      }\n" +
         "      var doneBtn = findByText('任务完成');\n" +
         "      var nextBtn = findByText('下一任务');\n" +
         "      info += ' done:' + (doneBtn ? 'Y' : 'N') + ' next:' + (nextBtn ? 'Y' : 'N') + ' phase:' + st.phase;\n" +
         "      stat(info);\n" +
-        ""      if (st.phase === 'watch') {\n" +
-"        if (Date.now() < st.nextTry) { /* backing off */ }\n" +
-"        else if (nextBtn) {\n" +
-"          realClick(nextBtn); st.phase = 'verifyNext'; st.tries = 1; log('clicked_next_card');\n" +
-"        } else if (doneBtn) {\n" +
-"          realClick(doneBtn); st.phase = 'verifyDone'; st.tries = 1; log('clicked_done');\n" +
-"        }\n"
-      } else if (st.phase === 'verifyDone') {\n" +
+        "      if (st.phase === 'stuck') return;\n" +
+        "      if (Date.now() < st.nextTry) return;\n" +
+        "      if (st.phase === 'watch') {\n" +
         "        if (nextBtn) {\n" +
-        "          realClick(nextBtn); log('clicked_next'); st.phase = 'verifyNext'; st.tries = 1;\n" +
+        "          realClick(nextBtn); st.phase = 'verifyNext'; st.tries = 1; log('clicked_next');\n" +
+        "        } else if (doneBtn) {\n" +
+        "          realClick(doneBtn); st.phase = 'verifyDone'; st.tries = 1; log('clicked_done');\n" +
+        "        }\n" +
+        "      } else if (st.phase === 'verifyDone') {\n" +
+        "        if (nextBtn) {\n" +
+        "          realClick(nextBtn); st.phase = 'verifyNext'; st.tries = 1; log('clicked_next');\n" +
         "        } else if (doneBtn && st.tries < 6) {\n" +
         "          realClick(doneBtn); st.tries++; log('retry_done ' + st.tries);\n" +
+        "        } else if (!doneBtn && st.tries < 6) {\n" +
+        "          st.tries++;\n" +
         "        } else {\n" +
-        "          log('giveup_done'); st.phase = 'watch'; st.nextTry = Date.now() + 30000;\n" +
+        "          rescue('done');\n" +
         "        }\n" +
         "      } else if (st.phase === 'verifyNext') {\n" +
         "        if (nextBtn && st.tries < 8) {\n" +
         "          realClick(nextBtn); st.tries++; log('retry_next ' + st.tries);\n" +
         "        } else if (nextBtn) {\n" +
-        "          log('giveup_next'); st.phase = 'watch'; st.handledFor = null; st.nextTry = Date.now() + 30000;\n" +
+        "          rescue('next');\n" +
         "        } else {\n" +
-        "          log('advanced'); st.phase = 'watch'; st.handledFor = null; st.tries = 0;\n" +
+        "          log('advanced'); st.phase = 'watch'; st.tries = 0; st.rescued = false;\n" +
         "        }\n" +
         "      }\n" +
         "    } catch(e){}\n" +
