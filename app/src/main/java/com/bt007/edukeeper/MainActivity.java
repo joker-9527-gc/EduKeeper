@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private TextView statusView;
+    private TextView statView;
     private ToggleButton toggle;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int advancedCount = 0;
@@ -46,6 +47,7 @@ public class MainActivity extends Activity {
         "  window.__keeperEnabled = true;\n" +
         "  var st = { handledFor: null, phase: 'watch' };\n" +
         "  function log(m){ try { KeeperBridge.log(m); } catch(e){} }\n" +
+        "  function stat(m){ try { KeeperBridge.stat(m); } catch(e){} }\n" +
         "  function matchText(e, txt){\n" +
         "    var t = (e.innerText || e.textContent || '').replace(/\\s+/g,'').trim();\n" +
         "    return t === txt || (t.indexOf(txt) >= 0 && t.length <= txt.length + 3);\n" +
@@ -61,6 +63,19 @@ public class MainActivity extends Activity {
         "    }\n" +
         "    return best;\n" +
         "  }\n" +
+        "  function realClick(e){\n" +
+        "    try { e.scrollIntoView({block:'center'}); } catch(x){}\n" +
+        "    var t = e;\n" +
+        "    for (var i = 0; i < 4 && t; i++) {\n" +
+        "      try {\n" +
+        "        ['mousedown','mouseup','click'].forEach(function(n){\n" +
+        "          t.dispatchEvent(new MouseEvent(n, {bubbles:true, cancelable:true, view:window}));\n" +
+        "        });\n" +
+        "        if (t.click) t.click();\n" +
+        "      } catch(x){}\n" +
+        "      t = t.parentElement;\n" +
+        "    }\n" +
+        "  }\n" +
         "  function allVideos(doc, out){\n" +
         "    var vs = doc.querySelectorAll('video');\n" +
         "    for (var i = 0; i < vs.length; i++) out.push(vs[i]);\n" +
@@ -73,24 +88,28 @@ public class MainActivity extends Activity {
         "  setInterval(function(){\n" +
         "    if (!window.__keeperEnabled) return;\n" +
         "    try {\n" +
+        "      var vs = allVideos(document, []);\n" +
+        "      var info = 'video:' + vs.length;\n" +
+        "      var endedKey = null;\n" +
+        "      for (var i = 0; i < vs.length; i++) {\n" +
+        "        var v = vs[i];\n" +
+        "        if (v.duration > 0) info += ' [' + Math.floor(v.currentTime) + '/' + Math.floor(v.duration) + (v.paused ? ' pause' : ' play') + ']';\n" +
+        "        if (v.duration > 0 && v.currentTime > 1 && (v.ended || (v.currentTime >= v.duration - 0.5 && v.paused))) endedKey = v.currentSrc || v.src || ('idx' + i);\n" +
+        "      }\n" +
+        "      var doneBtn = findByText('任务完成');\n" +
+        "      var nextBtn = findByText('下一任务');\n" +
+        "      info += ' done:' + (doneBtn ? 'Y' : 'N') + ' next:' + (nextBtn ? 'Y' : 'N') + ' phase:' + st.phase;\n" +
+        "      stat(info);\n" +
         "      if (st.phase === 'watch') {\n" +
-        "        var vs = allVideos(document, []);\n" +
-        "        for (var i = 0; i < vs.length; i++) {\n" +
-        "          var v = vs[i];\n" +
-        "          if (v.duration > 0 && v.currentTime > 1 &&\n" +
-        "              (v.ended || (v.currentTime >= v.duration - 0.5 && v.paused))) {\n" +
-        "            var key = v.currentSrc || v.src || ('idx' + i);\n" +
-        "            if (st.handledFor !== key) {\n" +
-        "              var btn = findByText('任务完成');\n" +
-        "              if (btn) { btn.click(); st.handledFor = key; st.phase = 'next'; log('clicked_done'); }\n" +
-        "            }\n" +
-        "          }\n" +
+        "        if (endedKey && st.handledFor !== endedKey && doneBtn) {\n" +
+        "          realClick(doneBtn); st.handledFor = endedKey; st.phase = 'next'; log('clicked_done');\n" +
+        "        } else if (nextBtn && doneBtn && endedKey) {\n" +
+        "          realClick(nextBtn); log('clicked_next'); st.phase = 'cooldown';\n" +
+        "          setTimeout(function(){ st.phase = 'watch'; st.handledFor = null; }, 6000);\n" +
         "        }\n" +
         "      } else if (st.phase === 'next') {\n" +
-        "        var nb = findByText('下一任务');\n" +
-        "        if (nb) {\n" +
-        "          nb.click(); log('clicked_next');\n" +
-        "          st.phase = 'cooldown';\n" +
+        "        if (nextBtn) {\n" +
+        "          realClick(nextBtn); log('clicked_next'); st.phase = 'cooldown';\n" +
         "          setTimeout(function(){ st.phase = 'watch'; st.handledFor = null; }, 6000);\n" +
         "        }\n" +
         "      }\n" +
@@ -100,6 +119,12 @@ public class MainActivity extends Activity {
         "})()";
 
     public class Bridge {
+        @JavascriptInterface
+        public void stat(String msg) {
+            handler.post(() -> {
+                if (toggle != null && toggle.isChecked()) statView.setText(msg);
+            });
+        }
         @JavascriptInterface
         public void log(String msg) {
             handler.post(() -> {
@@ -142,6 +167,14 @@ public class MainActivity extends Activity {
         });
         bar.addView(toggle);
         root.addView(bar);
+
+        statView = new TextView(this);
+        statView.setText("诊断: (等待页面)");
+        statView.setTextSize(11);
+        statView.setTextColor(Color.parseColor("#cccccc"));
+        statView.setBackgroundColor(Color.parseColor("#333333"));
+        statView.setPadding(24, 4, 24, 4);
+        root.addView(statView);
 
         LinearLayout urlBar = new LinearLayout(this);
         urlBar.setOrientation(LinearLayout.HORIZONTAL);
