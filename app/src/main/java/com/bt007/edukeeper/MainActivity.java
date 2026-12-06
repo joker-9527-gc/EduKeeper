@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
 
     private static final String PREFS = "keeper";
     private static final String KEY_URL = "lastUrl";
+    private static final String DEFAULT_URL = "https://edu.5iai.com/";
     private static final String START_PAGE =
         "data:text/html;charset=utf-8," +
         "<html><body style='font-family:sans-serif;padding:24px;color:#333'>" +
@@ -219,8 +220,8 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         final SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        final String last = prefs.getString(KEY_URL, "");
-        if (!last.isEmpty()) urlInput.setText(last);
+        final String last = prefs.getString(KEY_URL, DEFAULT_URL);
+        urlInput.setText(last);
         goBtn.setOnClickListener(v -> {
             String u = urlInput.getText().toString().trim();
             if (u.isEmpty()) return;
@@ -228,7 +229,7 @@ public class MainActivity extends Activity {
             prefs.edit().putString(KEY_URL, u).apply();
             webView.loadUrl(u);
         });
-        webView.loadUrl(last.isEmpty() ? START_PAGE : last);
+        webView.loadUrl(last);
         // 单页应用内跳转不会触发 onPageFinished，定时补注入（脚本自带防重复）
         handler.postDelayed(new Runnable() {
             @Override public void run() {
