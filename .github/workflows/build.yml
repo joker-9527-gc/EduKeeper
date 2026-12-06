@@ -1,8 +1,10 @@
 name: Build APK
+
 on:
-  workflow_dispatch:
   push:
     branches: [ main ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,18 +15,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install SDK packages
+      - name: Decode keystore
+        run: echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/edukeeper.p12
+      - name: Install Android SDK packages
         run: |
           export ANDROID_HOME=/usr/local/lib/android/sdk
-          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/16.0/bin:$ANDROID_HOME/platform-tools
+          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Build debug APK
+      - name: Build release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/edukeeper.p12
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          export ANDROID_HOME=/usr/local/lib/android/sdk
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain
+          ./gradlew assembleRelease
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: EduKeeper-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/app-release.apk
