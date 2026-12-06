@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         "      var endedKey = null;\n" +
         "      for (var i = 0; i < vs.length; i++) {\n" +
         "        var v = vs[i];\n" +
-        "        if (v.duration > 0) info += ' [' + Math.floor(v.currentTime) + '/' + Math.floor(v.duration) + (v.paused ? ' pause' : ' play') + ']';\n" +
+        "        info += ' [' + Math.floor(v.currentTime) + '/' + Math.floor(v.duration) + (v.paused ? ' pause' : ' play') + ']';\n" +
         "        if (v.duration > 0 && v.currentTime > 1 && (v.ended || (v.currentTime >= v.duration - 0.5 && v.paused))) endedKey = v.currentSrc || v.src || ('idx' + i);\n" +
         "      }\n" +
         "      var doneBtn = findByText('任务完成');\n" +
@@ -102,7 +102,9 @@ public class MainActivity extends Activity {
         "      info += ' done:' + (doneBtn ? 'Y' : 'N') + ' next:' + (nextBtn ? 'Y' : 'N') + ' phase:' + st.phase;\n" +
         "      stat(info);\n" +
         "      if (st.phase === 'watch') {\n" +
-        "        if (endedKey && st.handledFor !== endedKey && doneBtn) {\n" +
+        "        if (nextBtn && findByText('学习进度')) {\n" +
+        "          realClick(nextBtn); st.handledFor = endedKey || 'card'; st.phase = 'verifyNext'; st.tries = 1; log('clicked_next_card');\n" +
+        "        } else if (endedKey && st.handledFor !== endedKey && doneBtn) {\n" +
         "          realClick(doneBtn); st.handledFor = endedKey; st.phase = 'verifyDone'; st.tries = 1; log('clicked_done');\n" +
         "        } else if (nextBtn && doneBtn && endedKey && st.handledFor !== endedKey) {\n" +
         "          realClick(nextBtn); st.handledFor = endedKey; st.phase = 'verifyNext'; st.tries = 1; log('clicked_next');\n" +
