@@ -1,0 +1,5 @@
+sdk/
+dist/
+EduKeeper.exe
+EduKeeperData/
+keeper-config.txt
